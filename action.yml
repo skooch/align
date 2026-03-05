@@ -1,5 +1,8 @@
 name: 'Align codebase'
 description: 'Check monorepo structural alignment against rules defined in align.toml'
+branding:
+  color: orange
+  icon: chevron-up
 
 inputs:
   config:
