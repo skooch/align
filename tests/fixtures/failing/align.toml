@@ -1,0 +1,7 @@
+["services/*"."package.json"]
+name = "must-have-package-json"
+check = "file_exists"
+
+["services/*".".env"]
+name = "no-env-files"
+check = "file_not_exists"

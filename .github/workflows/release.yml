@@ -1,0 +1,143 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-linux-musl
+            artifact: align-x86_64-linux
+            ext: ""
+          - target: aarch64-linux-musl
+            artifact: align-aarch64-linux
+            ext: ""
+          - target: x86_64-macos-none
+            artifact: align-x86_64-macos
+            ext: ""
+          - target: aarch64-macos-none
+            artifact: align-aarch64-macos
+            ext: ""
+          - target: x86_64-windows-gnu
+            artifact: align-x86_64-windows
+            ext: ".exe"
+          - target: aarch64-windows-gnu
+            artifact: align-aarch64-windows
+            ext: ".exe"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.15.2
+
+      - name: Extract version from tag
+        id: version
+        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: zig build -Dtarget=${{ matrix.target }} -Doptimize=ReleaseSafe -Dversion=${{ steps.version.outputs.value }}
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          if [ -n "${{ matrix.ext }}" ]; then
+            cp zig-out/bin/align${{ matrix.ext }} dist/align${{ matrix.ext }}
+            cd dist && zip ${{ matrix.artifact }}.zip align${{ matrix.ext }}
+          else
+            cp zig-out/bin/align dist/align
+            cd dist && tar czf ${{ matrix.artifact }}.tar.gz align
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.artifact }}.*
+
+  changelog:
+    runs-on: ubuntu-latest
+    outputs:
+      release_notes: ${{ steps.cliff-release.outputs.content }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate release notes
+        id: cliff-release
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --latest --strip header
+        env:
+          OUTPUT: RELEASE_NOTES.md
+          GITHUB_REPO: ${{ github.repository }}
+
+      - name: Generate full changelog
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --verbose
+        env:
+          OUTPUT: CHANGELOG.md
+          GITHUB_REPO: ${{ github.repository }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: changelog
+          path: CHANGELOG.md
+
+  release:
+    needs: [build, changelog]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts/
+          merge-multiple: true
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/align-*
+          body: ${{ needs.changelog.outputs.release_notes }}
+
+  post-release:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: changelog
+          path: .
+
+      - name: Commit changelog
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          git diff --staged --quiet && exit 0
+          git commit -m "chore(release): update CHANGELOG.md for ${GITHUB_REF_NAME}"
+          git push origin main
+
+      - name: Update major version tag
+        run: |
+          VERSION="${GITHUB_REF_NAME}"
+          MAJOR="${VERSION%%.*}"
+          git tag -fa "$MAJOR" -m "Update $MAJOR tag to $VERSION"
+          git push origin "$MAJOR" --force

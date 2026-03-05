@@ -1,0 +1,21 @@
+.{
+    .name = .align_cli,
+    .version = "0.0.0",
+    .fingerprint = 0x23515c9f533fd629, // Changing this has security and trust implications.
+    .minimum_zig_version = "0.15.2",
+    .dependencies = .{
+        .toml = .{
+            .url = "git+https://github.com/sam701/zig-toml#cf50bd59c6276fb2b6d34b8d71d35486eecc719c",
+            .hash = "toml-0.3.0-bV14Bd-EAQBKoXhpYft303BtA2vgLNlxntUCIWgRUl46",
+        },
+        .yaml = .{
+            .url = "git+https://github.com/kubkon/zig-yaml?ref=0.2.0#5d16badfb0fa7065b999d344ec9fcd1e94cf8530",
+            .hash = "zig_yaml-0.2.0-C1161pmrAgC_rL9WzjvgNg7HnmyAMwHsG3Sre0F4haPI",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}

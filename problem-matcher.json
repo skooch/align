@@ -1,0 +1,14 @@
+{
+  "problemMatcher": [
+    {
+      "owner": "align",
+      "pattern": [
+        {
+          "regexp": "^FAIL\\s{2}(\\S+)\\s{2}(\\S+)\\s{2}(.+)$",
+          "message": 3
+        }
+      ],
+      "severity": "error"
+    }
+  ]
+}

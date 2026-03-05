@@ -1,0 +1,9 @@
+["services/*"."package.json"]
+name = "must-have-package-json"
+check = "file_exists"
+
+["services/*".must-have-engines]
+check = "field_exists"
+expect = "package.json"
+format = "json"
+field = "engines"
